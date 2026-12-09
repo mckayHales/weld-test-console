@@ -426,6 +426,60 @@ while the inspector is on the screen). The ticket carries the name with no `t.wp
 snapshot, and with nothing on file there is no WPS card, no `prefillFromWps`, and no
 "Outside WPS-xx" diff check — the welder picks every tile themselves.
 
+### The inspector's stamp
+
+The CWI stamp is **drawn, not scanned** (`stampArt`), so the same art serves whoever is
+using the app and stays sharp at any size. Every number in `SG` came off McKay's die with
+a tape:
+
+| Measured | What it sets |
+|---|---|
+| 1 3/4 in, left point of the diamond to the end of the year | the width, `w`, that everything else is a fraction of |
+| 1/2 in, the diamond both across and tall | `dsz`, centred 1/4 in in (`dx`); it is the tallest thing on the die, so it sets the height too |
+| 1/8 in, the diamond's right point to the C in CWI | text starts at 5/8 in (`tx`) |
+| 3/8 in, top of the name to the bottom of the EXP line | three lines at about **9 pt** (`em`, `b`) |
+
+Those are consistent with each other: 3/8 in over three lines lands on 8.95 pt, a real
+die size, and leaves a 1 1/8 in run from the C to the end of the year. Whichever line is
+widest is spread across that whole run and the other two take the same tracking, the way
+one die cuts them — `stampText` draws a character at a time, because canvas
+`letterSpacing` is too new to lean on.
+
+The mark fills about three quarters of the diamond (`AWS_LET.fill`), and the A and S are
+shorter than the W because of where they sit: out near the points there is only about
+1/10 in of headroom, while the middle has the full half inch. `AWS_LET` is the knob if
+the letterforms need nudging — they are bold italic Helvetica standing in for the real
+AWS mark, which is the one part of the stamp that is an approximation rather than a
+measurement. Tracing the diamond from a 600 dpi scan and embedding it as a path is the
+fix when artwork turns up.
+
+A seeded speckle (`stampRnd`) breaks the ink up so it doesn't read as clip art; the seed
+is the stamp's id, so it comes out the same on every draw.
+
+Stamps live in `CFG.stamps` — name, CWI number, endorsement, expiry, width. A stamp is
+the inspector's own credential, so a second one goes on file only for an inspector who
+has said to.
+
+A stamp is **laid on a finished document, never built into it**. `drawStampsOn(doc,list)`
+adds each one as a PNG through `addImage` with `"FAST"` compression — without that jsPDF
+stores the bitmap raw and a stamped page runs to a megabyte instead of about 100 KB. Each
+entry is `{sid, page, x, y, rot, w}` with x and y the middle of the stamp in points, so
+turning it doesn't move it.
+
+Placing one happens on the preview screen, over the pdf.js canvases: `+ Stamp` makes a
+"live" stamp that is an `<img>` overlay (`stampOverlay`), not part of the PDF, so dragging
+it costs nothing. Turn, size and cancel act on the overlay; **Set it down** commits it,
+rebuilds the document through `v.rebuild` and lays the whole set back on, which is what
+makes taking one off possible. Saving, printing or emailing commits a live stamp first.
+
+`extra.stampAt` is where a stamp lands before it is dragged: `signature()` records its
+dashed "Inspector stamp" box in `STAMP_BOX` as it draws, so on a WPS, PQR or inspection
+report the stamp starts in that box — and `STAMPED` suppresses the dashed box on a
+document that already carries one. The WPQR draws its own signature lines, so there the
+stamp starts bottom-right. Placements are keyed by `extra.stampKey` ({t,id}) into a
+`stamped` map kept apart from the rows themselves, so saving a record never disturbs its
+stamp and the other way round; it rides along in a backup.
+
 ### Recognizing a company and a returning welder
 
 A welder types their employer; their phone has no client list (it would be every

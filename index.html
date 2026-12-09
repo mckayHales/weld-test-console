@@ -218,7 +218,13 @@ button.erow{cursor:pointer}
 .pdfzoom button[aria-pressed=true]{border-color:var(--arc);color:var(--arc)}
 .pdfpages{overflow:auto;-webkit-overflow-scrolling:touch;border-radius:8px;background:#55606b;padding:8px;touch-action:pan-x pan-y;overscroll-behavior:contain}
 .pdfsizer{width:max-content;min-width:100%}
-.pdfzoomwrap{width:max-content;min-width:100%;transform-origin:0 0}
+.pdfzoomwrap{width:max-content;min-width:100%;transform-origin:0 0;position:relative}
+.stampov{position:absolute;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;-webkit-user-drag:none}
+.stampov:active{cursor:grabbing}
+.stampov.live{outline:2px dashed #7FB2E5;outline-offset:4px;border-radius:2px}
+.stampbar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:0 0 10px}
+.stampbar .note{font-size:.84rem;color:var(--muted);flex:1 1 100%}
+.stamppv{background:#fff;border-radius:6px;padding:12px;margin-bottom:12px;text-align:center}
 .pdfpages canvas{display:block;background:#fff;margin:0 auto 8px;box-shadow:0 2px 10px rgba(0,0,0,.35)}
 .pdfpages canvas:last-child{margin-bottom:0}
 /* Printing: only the page images, one per sheet, edge to edge on letter.
@@ -2657,6 +2663,284 @@ function wpsSections(p){
   ].filter(Boolean);
 }
 /* A PDF shown inside the app before it's saved or sent. */
+/* =========================================================
+   The CWI stamp
+
+   An inspector's stamp is drawn here rather than scanned, so the same
+   art serves whoever is using the app and stays sharp at whatever size
+   their die is. Proportions were measured off photos of McKay's stamp
+   laid against a tape: 1 5/8 in across, the AWS diamond a shade over
+   3/8 in, three lines of about 8 1/2 pt. Every number in SG is a
+   fraction of the width, so changing the width in Settings keeps the
+   stamp in proportion.
+
+   Measured off McKay's die with a tape, which is where every number in
+   SG comes from:
+     1 3/4 in   left point of the diamond to the end of the year
+     1/2 in     the diamond, both across and tall
+     1/8 in     the diamond's right point to the C in CWI
+     3/8 in     top of the name to the bottom of the EXP line
+   Three lines inside 3/8 in puts the text at about 9 pt, and the run
+   from the C to the end of the year at 1 1/8 in, which is what the
+   tracking below is fitted to.
+
+   A stamp is the inspector's own credential. Only the person it names
+   should be putting one on file.
+   ========================================================= */
+var STAMP_RED="#C4122E";
+/* Where signature() last drew its "Inspector stamp" box, so a stamp
+   dropped on that document starts inside it rather than in a corner. */
+var STAMP_BOX=null;
+/* True while a document is being built that a stamp is going onto. */
+var STAMPED=false;
+function buildFor(v){
+  var had=STAMPED; STAMPED=!!(v.stamps&&v.stamps.length);
+  try{ return v.rebuild ? v.rebuild() : v.doc; } finally { STAMPED=had; }
+}
+var SG={ h:.28571, dx:.14286, dsz:.28571, lw:.019, tx:.35714, b:[.08664,.16832,.25], em:.07103 };
+/* The three letters in the diamond: size relative to each other, and
+   how tight they sit. The W is the tall one. */
+var AWS_LET={ size:.088, kern:-.015, fill:.74, g:[["A",.84],["W",1.08],["S",.84]] };
+function stampAll(){ return (CFG.stamps||[]).filter(function(x){ return x&&x.id; }); }
+function stampById(id){ return stampAll().filter(function(x){ return x.id==id; })[0]; }
+function newStamp(){
+  var m=/(\d{6,})/.exec(CFG.cert||"");
+  return { id:token(), name:CFG.inspector||"", cwi:m?m[1]:"", lvl:"QC1", exp:"", w:1.75 };
+}
+/* The three lines on the die: who, their number, and what lapses when. */
+function stampLines(st){
+  return [ String(st.name||""),
+           ("CWI  "+(st.cwi||"")).replace(/\s+$/,""),
+           ((st.lvl||"QC1")+"  EXP. "+(st.exp?pdate(st.exp):"")).replace(/\s+$/,"") ];
+}
+/* Ink is never perfectly even. The speckle is seeded off the stamp so
+   it comes out the same every draw — a stamp that shimmered as the page
+   re-rendered would read as a bug, not as ink. */
+/* Rubber-stamp lettering is tracked wider than the typeface sets it,
+   and the ink spreads a little. Drawn a character at a time so the
+   tracking comes out the same on any browser; canvas letterSpacing is
+   too new to lean on. Squeezed to fit if a long name would run past
+   the end of the die. */
+function stampText(g,t,x,y,track,max){
+  var ch=String(t).split(""), w=0, i;
+  for(i=0;i<ch.length;i++) w+=g.measureText(ch[i]).width;
+  w+=track*Math.max(0,ch.length-1);
+  var sx=(max&&w>max)?max/w:1, cx=0;
+  g.save(); g.translate(x,y); g.scale(sx,1);
+  for(i=0;i<ch.length;i++){ g.fillText(ch[i],cx,0); g.strokeText(ch[i],cx,0); cx+=g.measureText(ch[i]).width+track; }
+  g.restore();
+}
+function stampRnd(seed){
+  var n=2166136261; String(seed||"s").split("").forEach(function(ch){ n=((n^ch.charCodeAt(0))*16777619)>>>0; });
+  return function(){ n=(n*1664525+1013904223)>>>0; return n/4294967296; };
+}
+/* The stamp on a transparent canvas, turned by rot degrees. Returns the
+   canvas and the size of its bounding box in inches, which is what both
+   the PDF and the on-screen overlay are placed by. */
+function stampArt(st,dpi,rot){
+  var W=Math.max(.5,Math.min(4,+st.w||1.75)), H=W*SG.h, rad=(rot||0)*Math.PI/180;
+  var bw=Math.abs(W*Math.cos(rad))+Math.abs(H*Math.sin(rad)),
+      bh=Math.abs(W*Math.sin(rad))+Math.abs(H*Math.cos(rad));
+  var c=document.createElement("canvas");
+  c.width=Math.max(2,Math.round(bw*dpi)); c.height=Math.max(2,Math.round(bh*dpi));
+  var g=c.getContext("2d"), P=function(f){ return f*W*dpi; };
+  g.translate(c.width/2,c.height/2); g.rotate(rad); g.translate(-W*dpi/2,-H*dpi/2);
+  g.strokeStyle=STAMP_RED; g.fillStyle=STAMP_RED; g.lineJoin="miter"; g.miterLimit=6;
+  // The AWS diamond, and the registered mark off its upper right.
+  var cx=P(SG.dx), cy=H*dpi/2, r=P(SG.dsz)/2;
+  g.lineWidth=P(SG.lw);
+  g.beginPath(); g.moveTo(cx,cy-r); g.lineTo(cx+r,cy); g.lineTo(cx,cy+r); g.lineTo(cx-r,cy); g.closePath(); g.stroke();
+  /* The AWS mark sets the W larger than the A and the S, which are the
+     same size as each other, and kerns the three almost tight. No
+     weight of Helvetica does that on its own, so the letters are drawn
+     one at a time. AWS_LET is the knob if the shapes need nudging. */
+  var base=P(AWS_LET.size), wds=[], tot=0;
+  AWS_LET.g.forEach(function(L){
+    g.font="italic bold "+(base*L[1])+"px Helvetica, Arial, sans-serif";
+    var w=g.measureText(L[0]).width; wds.push(w); tot+=w;
+  });
+  tot+=AWS_LET.kern*base*(AWS_LET.g.length-1);
+  /* The mark runs about three quarters of the way across the diamond on
+     the real die, which is also why the A and the S are the short ones:
+     out near the points there is no room for a tall letter. */
+  var inner=P(SG.dsz)*AWS_LET.fill;
+  g.save(); g.translate(cx,cy); g.scale(Math.min(1.5,inner/(tot||1)),1);
+  g.textAlign="left"; g.textBaseline="middle";
+  var lx=-tot/2;
+  AWS_LET.g.forEach(function(L,i){
+    g.font="italic bold "+(base*L[1])+"px Helvetica, Arial, sans-serif";
+    g.fillText(L[0],lx,base*.05); lx+=wds[i]+AWS_LET.kern*base;
+  });
+  g.restore();
+  // The registered mark sits right against the diamond's point.
+  g.font=P(.040)+"px Helvetica, Arial, sans-serif"; g.textAlign="left"; g.textBaseline="middle";
+  g.fillText("\u00AE", cx+r+P(.005), cy-r*.46);
+  // Name, number, endorsement.
+  g.textBaseline="alphabetic";
+  g.font=P(SG.em)+"px Helvetica, Arial, sans-serif";
+  g.lineWidth=P(.0022); g.lineJoin="round";
+  /* The die's longest line runs the full 1 1/8 in to the end of the
+     stamp. Spread whichever line is widest across that run and give the
+     other two the same tracking, the way one die would cut them. */
+  var lines=stampLines(st), avail=P(1-SG.tx), wide=null, track=0;
+  lines.forEach(function(t){ var w=g.measureText(t).width; if(t&&(!wide||w>wide.w)) wide={t:t,w:w}; });
+  if(wide&&wide.t.length>1) track=(avail-wide.w)/(wide.t.length-1);
+  track=Math.max(-P(.004),Math.min(P(.014),track));
+  lines.forEach(function(t,i){ if(t) stampText(g,t,P(SG.tx),P(SG.b[i]),track,avail); });
+  g.lineJoin="miter";
+  // The ink.
+  var rnd=stampRnd(st.id||st.cwi||st.name);
+  g.globalCompositeOperation="destination-out";
+  for(var i=0;i<220;i++){
+    g.globalAlpha=.08+rnd()*.34;
+    g.beginPath(); g.arc(rnd()*W*dpi,rnd()*H*dpi,P(.0015)+rnd()*P(.005),0,6.2832); g.fill();
+  }
+  g.globalAlpha=1; g.globalCompositeOperation="source-over";
+  return { canvas:c, w:bw, h:bh };
+}
+function stampUrl(st,dpi,rot){ return stampArt(st,dpi,rot).canvas.toDataURL("image/png"); }
+/* Stamps are drawn onto a finished document, never built into it, so
+   one can be moved or taken off without the document being rebuilt
+   around it. x and y are the middle of the stamp, in points. */
+function drawStampsOn(doc,list){
+  (list||[]).forEach(function(s){
+    var st=stampById(s.sid); if(!st) return;
+    var w=s.w||st.w, rot=Math.round((s.rot||0)*10)/10;
+    var a=stampArt(Object.assign({},st,{w:w}),400,rot);
+    var last=doc.internal.getNumberOfPages();
+    doc.setPage(Math.min(Math.max(1,s.page||1),last));
+    /* FAST, or jsPDF stores the bitmap raw and a stamped page runs to a
+       megabyte. The alias keeps one copy when the same stamp is used twice. */
+    try{ doc.addImage(a.canvas.toDataURL("image/png"),"PNG",s.x-a.w*36,s.y-a.h*36,a.w*72,a.h*72,
+                      "stamp:"+st.id+":"+w+":"+rot,"FAST"); }catch(e){}
+  });
+  return doc;
+}
+/* Where a stamped document's stamps live. Kept apart from the record so
+   saving the record never disturbs them, and the other way round. */
+function stampedAll(){ var m=db.get("stamped",{}); return (m&&typeof m=="object")?m:{}; }
+function stampKeyStr(k){ return k&&k.t&&k.id ? k.t+":"+k.id : ""; }
+function stampsFor(k){
+  var v=stampedAll()[stampKeyStr(k)];
+  return Array.isArray(v) ? JSON.parse(JSON.stringify(v)) : [];
+}
+function stampSave(){
+  var v=S.pdf, ks=stampKeyStr(v&&v.stampKey); if(!ks) return;
+  var all=stampedAll();
+  if((v.stamps||[]).length) all[ks]=v.stamps; else delete all[ks];
+  db.set("stamped",all);
+}
+/* Rebuild the document from its own builder and lay the stamps back on,
+   so removing one really removes it. */
+function restamp(){
+  var v=S.pdf; if(!v) return;
+  var doc=buildFor(v);
+  drawStampsOn(doc,v.stamps);
+  v.doc=doc; v.bytes=null;
+  if(v.url) URL.revokeObjectURL(v.url);
+  v.url=URL.createObjectURL(doc.output("blob"));
+  v.pages=doc.internal.getNumberOfPages();
+}
+/* The stamp being placed sits on the page as an image, not in the PDF,
+   until it is set down — so dragging it costs nothing. */
+function pdfScale(){
+  var wrap=document.getElementById("pdfzoomwrap"), v=S.pdf;
+  if(!wrap||!v||!v.doc||!wrap.children.length) return 0;
+  var pw=(v.doc.internal.pageSize.getWidth&&v.doc.internal.pageSize.getWidth())||612;
+  return (wrap.children[0].offsetWidth||0)/pw;
+}
+function stampOverlay(){
+  var old=document.getElementById("stampov"); if(old) old.remove();
+  var wrap=document.getElementById("pdfzoomwrap"), v=S.pdf;
+  if(!wrap||!v||!v.live) return;
+  var st=stampById(v.live.sid), sc=pdfScale(); if(!st||!sc) return;
+  var pages=[].filter.call(wrap.children,function(n){ return n.tagName=="CANVAS"; });
+  var cv=pages[Math.min(Math.max(1,v.live.page||1),pages.length)-1]; if(!cv) return;
+  var a=stampArt(Object.assign({},st,{w:v.live.w}),200,v.live.rot);
+  var el=document.createElement("img");
+  el.id="stampov"; el.className="stampov live"; el.alt=""; el.draggable=false;
+  el.src=a.canvas.toDataURL("image/png");
+  el.style.width=(a.w*72*sc)+"px"; el.style.height=(a.h*72*sc)+"px";
+  el.style.left=(cv.offsetLeft+(v.live.x-a.w*36)*sc)+"px";
+  el.style.top=(cv.offsetTop+(v.live.y-a.h*36)*sc)+"px";
+  wrap.appendChild(el);
+}
+var SD={ on:0, px:0, py:0, sc:1 };
+document.addEventListener("pointerdown", function(e){
+  var el=document.getElementById("stampov");
+  if(!el||e.target!==el||!S.pdf||!S.pdf.live) return;
+  var sc=pdfScale(); if(!sc) return;
+  SD.on=1; SD.px=e.clientX; SD.py=e.clientY; SD.sc=sc;
+  try{ el.setPointerCapture(e.pointerId); }catch(x){}
+  e.preventDefault();
+});
+document.addEventListener("pointermove", function(e){
+  if(!SD.on) return;
+  var v=S.pdf, el=document.getElementById("stampov"), wrap=document.getElementById("pdfzoomwrap");
+  if(!v||!v.live||!el||!wrap){ SD.on=0; return; }
+  v.live.x+=(e.clientX-SD.px)/SD.sc; v.live.y+=(e.clientY-SD.py)/SD.sc;
+  SD.px=e.clientX; SD.py=e.clientY;
+  var pages=[].filter.call(wrap.children,function(n){ return n.tagName=="CANVAS"; });
+  var cv=pages[Math.min(Math.max(1,v.live.page||1),pages.length)-1]; if(!cv) return;
+  el.style.left=(cv.offsetLeft+v.live.x*SD.sc-el.offsetWidth/2)+"px";
+  el.style.top=(cv.offsetTop+v.live.y*SD.sc-el.offsetHeight/2)+"px";
+  e.preventDefault();
+});
+["pointerup","pointercancel"].forEach(function(ev){ document.addEventListener(ev,function(){ SD.on=0; }); });
+/* Which page a stamp lands on, and where, before it is dragged. */
+function stampAdd(sid){
+  var v=S.pdf, st=stampById(sid); if(!v||!st) return;
+  var at=v.stampAt||{}, ps=v.doc.internal.pageSize;
+  var pw=(ps.getWidth&&ps.getWidth())||612, ph=(ps.getHeight&&ps.getHeight())||792;
+  v.live={ sid:st.id, page:Math.min(at.page||v.pages||1, v.pages||1),
+           x:at.x||pw-124, y:at.y||ph-118, rot:at.rot!=null?at.rot:-3.5, w:+st.w||1.75 };
+  render({keepScroll:true});
+}
+function stampCommit(){
+  var v=S.pdf; if(!v||!v.live) return;
+  (v.stamps=v.stamps||[]).push(v.live); v.live=null;
+  stampSave(); restamp(); render({keepScroll:true});
+}
+function stampBar(v){
+  var all=stampAll();
+  if(v.live) return '<div class="stampbar">'
+    +'<span class="note">Drag the stamp where you want it, then set it down.</span>'
+    +'<button class="mini" data-act="strot" data-v="-2.5">&#8634; Turn</button>'
+    +'<button class="mini" data-act="strot" data-v="2.5">Turn &#8635;</button>'
+    +'<button class="mini" data-act="stsize" data-v="-0.08">Smaller</button>'
+    +'<button class="mini" data-act="stsize" data-v="0.08">Bigger</button>'
+    +'<button class="mini" data-act="stdrop">Cancel</button>'
+    +'<button class="mini" data-act="stdone"><b>Set it down</b></button></div>';
+  if(!all.length) return '<div class="stampbar">'
+    +'<span class="note">No stamp on file yet.</span>'
+    +'<button class="mini" data-act="stsetup">Set up your stamp</button></div>';
+  var n=(v.stamps||[]).length;
+  return '<div class="stampbar">'
+    + all.map(function(st){ return '<button class="mini" data-act="stadd" data-sid="'+esc(st.id)+'">+ Stamp'
+        +(all.length>1?" \u2014 "+esc((st.name||"").split(" ")[0]||st.cwi||""):"")+'</button>'; }).join("")
+    + (n?'<button class="mini" data-act="stclear">Take '+(n==1?"it":"them")+' off</button>':'')
+    + '</div>';
+}
+/* The stamp card in Settings. */
+function stampSettings(c){
+  var list=c.stamps||[];
+  var h='<div class="card"><h3>Inspector stamp</h3>'
+    +'<p style="margin:0 0 14px;font-size:.88rem;color:var(--muted)">Drawn to the size of the real die \u2014 1 3/4 in across to start, with a 1/2 in diamond, which is what a tape reads on the stamp itself. On any document preview, tap <b>+ Stamp</b>, drag it where it goes and turn it a little, and it prints as part of the PDF. A stamp is the inspector\'s own credential: put a second one on file only for an inspector who has told you to.</p>';
+  if(!list.length) h+='<p style="margin:0 0 12px;font-size:.88rem;color:var(--muted)">Nothing on file yet.</p>';
+  list.forEach(function(st,i){
+    h+='<div style="border-top:1px solid var(--line);padding-top:14px;margin-top:4px">'
+      +'<div class="stamppv"><img src="'+stampUrl(st,200,0)+'" alt="" style="width:'+Math.round((+st.w||1.75)*96)+'px;max-width:100%"></div>'
+      +'<div class="row"><div class="field"><label>Name</label><input type="text" data-li="stamps:'+i+':name" value="'+esc(st.name||"")+'" placeholder="McKay E. Hales"></div>'
+      +'<div class="field"><label>CWI number</label><input type="text" inputmode="numeric" data-li="stamps:'+i+':cwi" value="'+esc(st.cwi||"")+'" placeholder="26093471"></div></div>'
+      +'<div class="row"><div class="field"><label>Endorsement</label><input type="text" data-li="stamps:'+i+':lvl" value="'+esc(st.lvl||"QC1")+'" placeholder="QC1"></div>'
+      +'<div class="field"><label>Expires</label><input type="date" data-li="stamps:'+i+':exp" value="'+esc(st.exp||"")+'"></div></div>'
+      +'<div class="row"><div class="field"><label>Across, in inches</label><input type="number" step="0.05" min="0.5" max="4" inputmode="decimal" data-li="stamps:'+i+':w" value="'+esc(st.w||1.75)+'"></div>'
+      +'<div class="field"><label>&nbsp;</label><button class="mini" data-act="stampdel" data-i="'+i+'">Remove this stamp</button></div></div></div>';
+  });
+  h+='<button class="mini" data-act="stampnew">+ Add a stamp</button></div>';
+  return h;
+}
+
 VIEWS.pdfview = function(){
   var v=S.pdf||{}, z=v.zoom||1;
   var h=nav(v.title||"Preview");
@@ -2664,6 +2948,7 @@ VIEWS.pdfview = function(){
   if(v.email) h+='<button class="primary" data-act="pdfemail" style="width:100%;margin-bottom:12px">Email it'+(v.email.to?' to '+esc(v.email.to):'')+'</button>';
   h+='<div class="pdfzoom">'+[[1,"Whole page"],[2,"2\u00d7"],[4,"4\u00d7"]].map(function(o){
       return '<button type="button" data-act="pdfzoom" data-z="'+o[0]+'" aria-pressed="'+(Math.abs(z-o[0])<.01)+'">'+o[1]+'</button>'; }).join("")+'</div>';
+  h+=stampBar(v);
   h+='<div class="pdfpages" id="pdfpages"><div class="empty" style="color:#dde">Drawing the page…</div></div>';
   h+='<p class="foot">'+(v.pages>1?v.pages+' pages. ':'')+'Pinch or double tap to zoom in on any part.</p>';
   setTimeout(function(){ drawPdfPages(); },0);
@@ -2693,6 +2978,7 @@ function loadPdfJs(){
    - neither works: page images through window.print() (printImages). */
 function isPhone(){ return /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(navigator.platform=="MacIntel"&&navigator.maxTouchPoints>1); }
 function printPdf(btn){
+  if(S.pdf&&S.pdf.live) stampCommit();
   var v=S.pdf; if(!v||!v.doc) return;
   var blob=v.doc.output("blob"), file=null;
   try{ file=new File([blob],v.name||"document.pdf",{type:"application/pdf"}); }catch(e){}
@@ -2864,6 +3150,7 @@ function drawPdfPages(done){
     return chain.then(function(){
       var b=pzBox(); if(v.drawn!=token||!b) return;
       b.innerHTML=""; b.appendChild(sizer);
+      stampOverlay();
       if(done) done();
     });
   }).catch(function(){
@@ -2872,8 +3159,12 @@ function drawPdfPages(done){
   });
 }
 function showPdf(doc,name,title,note,extra){
-  var url=URL.createObjectURL(doc.output("blob"));
-  go("pdfview",{ pdf:Object.assign({ doc:doc, name:name, url:url, title:title, note:note, pages:doc.internal.getNumberOfPages() }, extra||{}) });
+  var v=Object.assign({ doc:doc, name:name, title:title, note:note }, extra||{});
+  v.stamps=stampsFor(v.stampKey);
+  if(v.stamps.length){ if(v.rebuild) doc=v.doc=buildFor(v); drawStampsOn(doc,v.stamps); }
+  v.url=URL.createObjectURL(doc.output("blob"));
+  v.pages=doc.internal.getNumberOfPages();
+  go("pdfview",{ pdf:v });
 }
 function needPdf(){
   if(pdfReady()) return true;
@@ -3374,6 +3665,7 @@ VIEWS.settings = function(){
     +'<div class="field"><label>Inspector</label><input type="text" data-c="inspector" value="'+esc(c.inspector)+'"></div>'
     +'<div class="field"><label>Certification line on the signature block</label><input type="text" data-c="cert" value="'+esc(c.cert)+'" placeholder="AWS CWI #12345678"></div>'
     +'<div class="field"><label>Code edition — the book you verify against; it sets the clause numbers on the WPQR</label>'+editionSelect('data-c="code"', c.code)+'</div>';
+  h+=stampSettings(c);
   h+='<div class="card"><h3>Invoices</h3>'
     +'<div class="field"><label>Terms on a new invoice</label><select data-c="terms">'+TERMS.map(function(t){ return '<option '+((c.terms||"Net 30")==t.v?"selected":"")+'>'+t.v+'</option>'; }).join("")+'</select></div>'
     +'<div class="field"><label>How to pay you — prints on every invoice</label><textarea data-c="payTo" placeholder="Make checks payable to '+esc(c.shop||"your company")+'&#10;Venmo @yourname · Zelle '+esc(prPhone(c.phone)||"801-555-0142")+'">'+esc(c.payTo||"")+'</textarea></div>'
@@ -3391,7 +3683,7 @@ VIEWS.settings = function(){
     +'<button class="mini" data-act="export">Export everything</button> &nbsp; <button class="mini" data-act="import">Import a backup</button></div>';
   return { body:h, bar:'<button class="primary" data-act="savecfg">Save settings</button>' };
 };
-function backupData(){ return { app:"weld-sync", saved:new Date().toISOString(), cfg:CFG, keys:keyRing(), companies:companies(), wps:wpsAll(), records:records(), inspections:db.get("inspections",[]), invoices:db.get("invoices",[]) }; }
+function backupData(){ return { app:"weld-sync", saved:new Date().toISOString(), cfg:CFG, keys:keyRing(), stamped:stampedAll(), companies:companies(), wps:wpsAll(), records:records(), inspections:db.get("inspections",[]), invoices:db.get("invoices",[]) }; }
 VIEWS.exported = function(){
   var blob = enc(backupData());
   var h = nav("Backup");
@@ -3463,7 +3755,7 @@ function accept(v){ return v=="Pass"?"Acceptable":v=="Fail"?"Unacceptable":""; }
 var PG={ w:612, h:792, m:28, gap:5 };
 function dash(v){ return v===""||v==null?"—":String(v); }
 function boxCell(on){ return { content:"", box:!!on }; }
-function pdfDoc(){ var d=new window.jspdf.jsPDF({unit:"pt",format:"letter"}); d.setFont("helvetica","normal"); d.setTextColor(0); return d; }
+function pdfDoc(){ STAMP_BOX=null; var d=new window.jspdf.jsPDF({unit:"pt",format:"letter"}); d.setFont("helvetica","normal"); d.setTextColor(0); return d; }
 /* One bordered table. o: x, w, y, head (one row), body, col (column
    styles), bold (body columns set bold), center (center the value
    cells), parse (extra per-cell hook). Returns the y under it. */
@@ -3526,8 +3818,13 @@ function signature(d,y,leftName,leftLabel,midLabel){
   d.setFontSize(7);
   d.line(mid,y+26,stamp-14,y+26); d.text((midLabel||"Authorized by")+" — "+[CFG.inspector,CFG.cert].filter(Boolean).join(", "), mid, y+34, {maxWidth:stamp-14-mid});
   d.line(mid,y+52,stamp-14,y+52); d.text("Date", mid, y+60);
-  d.setDrawColor(120); d.setLineDashPattern([2,2],0); d.rect(stamp,y,96,62); d.setLineDashPattern([],0);
-  d.setTextColor(120); d.text("Inspector stamp", stamp+48, y+56, {align:"center"}); d.setTextColor(0); d.setDrawColor(0);
+  /* The dashed box is where a rubber stamp goes on the printed sheet.
+     A document that already carries one has no need to ask for it. */
+  if(!STAMPED){
+    d.setDrawColor(120); d.setLineDashPattern([2,2],0); d.rect(stamp,y,96,62); d.setLineDashPattern([],0);
+    d.setTextColor(120); d.text("Inspector stamp", stamp+48, y+56, {align:"center"}); d.setTextColor(0); d.setDrawColor(0);
+  }
+  STAMP_BOX={ page:d.internal.getNumberOfPages(), x:stamp+48, y:y+28 };
   return y+64;
 }
 /* An unverified record prints as a draft, and says so. */
@@ -3973,6 +4270,7 @@ function invoicePdf(v){
    message, and their address is put on the clipboard to paste in To.
    A computer downloads the PDF and opens a new email to attach it to. */
 function emailPdf(){
+  if(S.pdf&&S.pdf.live) stampCommit();
   var v=S.pdf; if(!v||!v.doc||!v.email) return;
   var m=v.email, blob=v.doc.output("blob"), file=null;
   try{ file=new File([blob],v.name||"invoice.pdf",{type:"application/pdf"}); }catch(e){}
@@ -4268,7 +4566,8 @@ document.addEventListener("click", function(e){
   else if(a=="saveinv"){ if(saveInvoice(false)){ toast("Invoice "+S.draft.no+" saved."); back(); } }
   else if(a=="delinv"){ removeRow("invoices",S.draft.id); back(); }
   else if(a=="previewinv"){ if(!needPdf()) return; if(!saveInvoice(true)) return; var dv=S.draft;
-    showPdf(invoicePdf(dv), pdfName("Invoice "+dv.no+" "+dv.billName), "Invoice "+dv.no, "", {email:invEmail(dv)}); }
+    showPdf(invoicePdf(dv), pdfName("Invoice "+dv.no+" "+dv.billName), "Invoice "+dv.no, "",
+      {email:invEmail(dv), rebuild:function(){ return invoicePdf(dv); }, stampKey:{t:"invoices",id:dv.id}}); }
   else if(a=="pdfemail") emailPdf();
   else if(a=="invtab"){ S.screen=el.dataset.tab; render(); }
   else if(a=="earnper"){ S.earnPer=el.dataset.per; render({keepScroll:true}); }
@@ -4287,7 +4586,8 @@ document.addEventListener("click", function(e){
     putRow("inspections", di); back();
   }
   else if(a=="delinsp"){ removeRow("inspections",S.draft.id); S.stack=[]; S.screen="inspections"; render(); }
-  else if(a=="previewinsp"){ if(!needPdf()) return; var di2=S.draft, ic=inspChecks(di2); showPdf(inspectionPdf(di2), pdfName("Inspection "+(di2.reportNo||"")+" "+(di2.project||di2.client||"")), "Report "+(di2.reportNo||""), ic.length?ic[0].msg:""); }
+  else if(a=="previewinsp"){ if(!needPdf()) return; var di2=S.draft, ic=inspChecks(di2); showPdf(inspectionPdf(di2), pdfName("Inspection "+(di2.reportNo||"")+" "+(di2.project||di2.client||"")), "Report "+(di2.reportNo||""), ic.length?ic[0].msg:"",
+      {rebuild:function(){ return inspectionPdf(di2); }, stampKey:{t:"inspections",id:di2.id}}); }
   else if(a=="inspadd"){ var fk=el.dataset.f, cur2=String(S.draft[fk]||"").trim(); if(cur2.split(/\n+/).indexOf(el.dataset.v)<0) S.draft[fk]=(cur2?cur2+"\n":"")+el.dataset.v; render({keepScroll:true}); }
   else if(a=="contlog"){ logWelded(el.dataset.key,today()); render({keepScroll:true}); }
   else if(a=="delco"){ removeRow("companies",S.draft.id); S.stack=[]; S.screen="companies"; render(); }
@@ -4378,25 +4678,42 @@ document.addEventListener("click", function(e){
     if(!needPdf()) return;
     deliverPdf(isPqr(wp)?pqrPdf(wp):wpsPdf(wp), pdfName(wpsBrand(wp).name+" "+docLabel(wp)));
   }
-  else if(a=="previewwps"){ var wp3=currentWps(); if(!wp3||!needPdf()) return; showPdf(isPqr(wp3)?pqrPdf(wp3):wpsPdf(wp3), pdfName(wpsBrand(wp3).name+" "+docLabel(wp3)), docLabel(wp3),
-      !isPqr(wp3)&&wpsBlocking(wp3).length?"Marked DRAFT — it isn't prequalified as written. The box at the top of the WPS says why.":""); }
+  else if(a=="previewwps"){ var wp3=currentWps(); if(!wp3||!needPdf()) return;
+    var mk3=function(){ return isPqr(wp3)?pqrPdf(wp3):wpsPdf(wp3); }, doc3=mk3();
+    showPdf(doc3, pdfName(wpsBrand(wp3).name+" "+docLabel(wp3)), docLabel(wp3),
+      !isPqr(wp3)&&wpsBlocking(wp3).length?"Marked DRAFT — it isn't prequalified as written. The box at the top of the WPS says why.":"",
+      { rebuild:mk3, stampAt:STAMP_BOX, stampKey:wp3.id?{t:"wps",id:wp3.id}:null }); }
   else if(a=="previewrec"){
     if(!needPdf()) return;
     var wd=wpsDiffs(S.w), wpsOpen=wd.length&&S.r.wpsAck!=diffSig(wd), rcb=recordChecks(S.w,S.r).filter(function(x){ return x.block; });
     var fin=S.r.verified&&S.r.result&&!wpsOpen&&!rcb.length;
-    showPdf(wpqrPdf(!fin), pdfName(recNo(S.w,S.r)), "WPQR preview",
-      fin?"":rcb.length?"Marked DRAFT — "+rcb[0].msg:wpsOpen?"Marked DRAFT — this record is outside its WPS. Settle that on the record first.":"Marked DRAFT until you verify the ranges and pick a result.");
+    var mkq=function(){ return wpqrPdf(!fin); }, docq=mkq();
+    showPdf(docq, pdfName(recNo(S.w,S.r)), "WPQR preview",
+      fin?"":rcb.length?"Marked DRAFT — "+rcb[0].msg:wpsOpen?"Marked DRAFT — this record is outside its WPS. Settle that on the record first.":"Marked DRAFT until you verify the ranges and pick a result.",
+      { rebuild:mkq, stampAt:STAMP_BOX, stampKey:S.recId?{t:"records",id:S.recId}:null });
   }
-  else if(a=="pdfsave"){ if(S.pdf&&S.pdf.doc) deliverPdf(S.pdf.doc, S.pdf.name); }
+  else if(a=="pdfsave"){ if(S.pdf&&S.pdf.live) stampCommit(); if(S.pdf&&S.pdf.doc) deliverPdf(S.pdf.doc, S.pdf.name); }
+  else if(a=="stadd"){ stampAdd(el.dataset.sid); }
+  else if(a=="strot"){ if(S.pdf&&S.pdf.live){ S.pdf.live.rot=Math.max(-20,Math.min(20,(S.pdf.live.rot||0)+(+el.dataset.v))); stampOverlay(); } }
+  else if(a=="stsize"){ if(S.pdf&&S.pdf.live){ S.pdf.live.w=Math.max(.6,Math.min(3,(+S.pdf.live.w||1.6)+(+el.dataset.v))); stampOverlay(); } }
+  else if(a=="stdrop"){ if(S.pdf){ S.pdf.live=null; render({keepScroll:true}); } }
+  else if(a=="stdone"){ stampCommit(); }
+  else if(a=="stclear"){ if(S.pdf){ S.pdf.stamps=[]; S.pdf.live=null; stampSave(); restamp(); render({keepScroll:true}); } }
+  else if(a=="stsetup"){ go("settings",{draft:Object.assign({},CFG)}); }
+  else if(a=="stampnew"){ (S.draft.stamps||(S.draft.stamps=[])).push(newStamp()); render({keepScroll:true}); }
+  else if(a=="stampdel"){ (S.draft.stamps||[]).splice(+el.dataset.i,1); render({keepScroll:true}); }
   else if(a=="pdfprint"){ printPdf(el); }
   else if(a=="pdfzoom"){ pzTo(+el.dataset.z); }
   else if(a=="samplewpqr"){
     if(!needPdf()) return;
-    var dd=demoData(); var doc=withRecord(dd.recs[1], function(){ return wpqrPdf(false); });
-    showPdf(doc, "Sample_WPQR.pdf", "Sample WPQR", "Made-up welder. Your letterhead, your code edition.");
+    var dd=demoData(), mks=function(){ return withRecord(dd.recs[1], function(){ return wpqrPdf(false); }); }, doc=mks();
+    showPdf(doc, "Sample_WPQR.pdf", "Sample WPQR", "Made-up welder. Your letterhead, your code edition.",
+      { rebuild:mks, stampAt:STAMP_BOX });
   }
-  else if(a=="sampleinsp"){ if(!needPdf()) return; showPdf(inspectionPdf(sampleInspection()), "Sample_Inspection.pdf", "Sample inspection report", "Made-up job. Your letterhead."); }
-  else if(a=="samplewps"){ if(!needPdf()) return; var dp=demoData().ps[0]; showPdf(wpsPdf(dp), "Sample_WPS.pdf", "Sample WPS", "Made-up procedure. Your letterhead."); }
+  else if(a=="sampleinsp"){ if(!needPdf()) return; var si=sampleInspection(), mki=function(){ return inspectionPdf(si); }, doci=mki();
+    showPdf(doci, "Sample_Inspection.pdf", "Sample inspection report", "Made-up job. Your letterhead.", { rebuild:mki, stampAt:STAMP_BOX }); }
+  else if(a=="samplewps"){ if(!needPdf()) return; var dp=demoData().ps[0], mkw=function(){ return wpsPdf(dp); }, docw=mkw();
+    showPdf(docw, "Sample_WPS.pdf", "Sample WPS", "Made-up procedure. Your letterhead.", { rebuild:mkw, stampAt:STAMP_BOX }); }
   else if(a=="sharewps"){
     var wp2=currentWps(); if(!wp2) return;
     var txt=wpsText(wp2);
@@ -4430,6 +4747,7 @@ function importBackup(d){
   if(!d) return false;
   if(!setUp()&&d.cfg){ CFG=Object.assign({},CFG,d.cfg); saveCfg(); }
   TABLES.forEach(function(t){ (d[t]||[]).forEach(function(x){ if(x&&x.id) putRow(t,x); }); });
+  if(d.stamped&&typeof d.stamped=="object") db.set("stamped",Object.assign(stampedAll(),d.stamped));
   if(Array.isArray(d.keys)&&d.keys.length){
     var ring=keyRing(), have=ring.map(function(k){ return k.pub; });
     ring=ring.concat(d.keys.filter(function(k){ return k&&k.pub&&have.indexOf(k.pub)<0; }));
@@ -4659,6 +4977,7 @@ document.addEventListener("change", function(e){
   if(t.id=="impfile"&&t.files&&t.files[0]){ var fr=new FileReader(); fr.onload=function(){ if(!importBackup(readBackup(fr.result))) document.getElementById("imperr").style.display="block"; }; fr.readAsText(t.files[0]); return; }
   if(t.id=="cologofile"&&t.files&&t.files[0]){ readLogo(t.files[0], function(d){ S.draft.logo=d; logoColor(d).then(function(col){ S.draft.lhLogoColor=col; render({keepScroll:true}); }); }); return; }
   if(t.tagName=="SELECT"||t.type=="checkbox") onField(e);
+  else if(S.screen=="settings"&&/^stamps:/.test(t.dataset.li||"")) render({keepScroll:true});
   else if(S.screen=="invedit"&&t.dataset.d=="date") render({keepScroll:true});
   else if(S.screen=="inspedit"&&t.dataset.d&&/^(date|inspDate|baseMetal|engApproval)$/.test(t.dataset.d)) render({keepScroll:true});
   else if(S.screen=="inspect"&&t.dataset.k&&/^(amps|volts|wfs|flow|thicknessCustom|pipeOD)$/.test(t.dataset.k)){ var wd2=document.getElementById("wpsdiff"); if(wd2) wd2.innerHTML=wpsDiffCard(); var rc2=document.getElementById("reccheck"); if(rc2) rc2.innerHTML=recordChecksCard(); }
