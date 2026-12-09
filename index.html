@@ -441,6 +441,9 @@ function recordBrand(w){
   var mode=w.letterhead||(c&&c.letterhead=="company"?"company":"org");
   return mode=="company"&&c ? companyBrand(c) : orgBrand();
 }
+/* The picker's write-in choice: the client brought their own WPS, so
+   there is nothing on file to point at, only a number to record. */
+var OWN_WPS="__own";
 /* A WPS's name in a picker says whose it is. */
 function wpsPick(p){ return wpsLabel(p)+(p.companyId&&coName(p.companyId)?" — "+coName(p.companyId):""); }
 /* WPSs for a picker, the given company's own first, then the library,
@@ -1637,10 +1640,15 @@ VIEWS.newticket = function(){
       + '<p style="margin:8px 0 0;font-size:.84rem;color:var(--muted)">Not listed? <button class="mini" data-act="tocompanies">Add it in Companies</button></p></div>';
   }
   h += '<div class="field"><label>Welder name, if you know it</label><input type="text" data-d="name" value="'+esc(d.name||"")+'" placeholder="Leave blank and they type it"></div>';
+  var ownWps = d.wpsId==OWN_WPS;
   h += '<div class="field"><label>WPS they weld to</label><select data-d="wpsId"><option value="">— None / welder\'s own —</option>'
     + wpsFor(d.companyId).map(function(p){return '<option value="'+p.id+'" '+(d.wpsId==p.id?"selected":"")+'>'+esc(wpsPick(p))+'</option>';}).join("")
+    + '<option value="'+OWN_WPS+'" '+(ownWps?"selected":"")+'>— Write in their own WPS —</option>'
     + '</select>'
-    + (d.wpsId ? '' : '<p style="margin:8px 0 0;font-size:.84rem;color:var(--muted)">Pick one and the welder sees its requirements on their ticket, with the filler and gas already selected.</p>')
+    + (ownWps
+        ? '<input type="text" data-d="wps" value="'+esc(d.wps||"")+'" placeholder="Their WPS number or name, as it reads on their paper" style="margin-top:8px">'
+          + '<p style="margin:8px 0 0;font-size:.84rem;color:var(--muted)">It goes on the ticket and prints on the record. Nothing is on file to check the coupon against, so the welder still picks their own filler, gas and position.</p>'
+        : d.wpsId ? '' : '<p style="margin:8px 0 0;font-size:.84rem;color:var(--muted)">Pick one and the welder sees its requirements on their ticket, with the filler and gas already selected.</p>')
     + '</div>';
   var wp=wpsById(d.wpsId);
   if(wp) h += wpsCard(wp, "What the welder will see");
@@ -3201,6 +3209,7 @@ VIEWS.inspect = function(){
 
   var wp=wpsById(w.wpsId);
   if(wp) h+=wpsCard(wp, "Tested to");
+  else if(w.wps) h+='<p style="margin:-6px 0 18px;font-size:.88rem;color:var(--muted)">Tested to <b style="color:var(--paper)">'+esc(w.wps)+'</b> — their own procedure, not on file here, so there is nothing to check the coupon against.</p>';
   h+='<div class="card"><h3>Welding variables</h3>'
     +'<p style="margin:0 0 12px;font-size:.86rem;color:var(--muted)">What you read off the machine, or what the WPS calls for. The welder is not asked these.</p>'
     +(wireProc(w.process)
@@ -3276,6 +3285,16 @@ function selK(label,key,opts,cur){
   return '<div class="field"><label>'+esc(label)+'</label><select data-k="'+key+'"><option value="">—</option>'
     +list.map(function(o){ return '<option value="'+esc(o.v)+'" '+(o.v==cur?"selected":"")+'>'+esc(o.d||o.v)+'</option>'; }).join("")+'</select></div>';
 }
+/* The record's WPS: one on file, or a number written in for a client who
+   brought their own. A write-in has no id, so it is only a name. */
+function wpsFieldK(){
+  var w=S.w, own=S.wpsOwn||(!w.wpsId&&!!w.wps);
+  return '<div class="field"><label>WPS</label><select data-k="wpsId"><option value="">—</option>'
+    + wpsFor(w.companyId).map(function(p){ return '<option value="'+esc(p.id)+'" '+(w.wpsId==p.id?"selected":"")+'>'+esc(wpsPick(p))+'</option>'; }).join("")
+    + '<option value="'+OWN_WPS+'" '+(own?"selected":"")+'>— Write it in —</option></select>'
+    + (own?'<input type="text" data-k="wps" value="'+esc(w.wps||"")+'" placeholder="Their WPS number" style="margin-top:8px">':'')
+    + '</div>';
+}
 function txtK(label,key,ph,type){
   return '<div class="field"><label>'+esc(label)+'</label><input type="'+(type||"text")+'" data-k="'+key+'" value="'+esc(S.w[key])+'" placeholder="'+esc(ph||"")+'"></div>';
 }
@@ -3287,7 +3306,7 @@ function couponCard(){
   var posList=(w.weldType=="fillet"?FILLET_POS:w.product=="pipe"?GROOVE_PIPE:GROOVE_PLATE).map(function(o){ return {v:o.v,d:o.v+" — "+o.d}; });
   var gs=GASES[w.process]||[];
   h+='<p style="margin:-4px 0 12px;font-size:.86rem;color:var(--muted)">Pick a WPS and it fills in what it calls for. Change anything that doesn\'t match the coupon.</p>'
-    +'<div class="row">'+txtK("Test date","date","","date")+selK("WPS","wpsId",wpsFor(S.w.companyId).map(function(p){ return {v:p.id,d:wpsPick(p)}; }))+'</div>'
+    +'<div class="row">'+txtK("Test date","date","","date")+wpsFieldK()+'</div>'
     +'<div class="row">'+selK("Weld type","weldType",[{v:"groove",d:"Groove"},{v:"fillet",d:"Fillet"}])+selK("Plate or pipe","product",[{v:"plate",d:"Plate"},{v:"pipe",d:"Pipe / tube"}])+'</div>'
     +'<div class="row">'+selK("Process","process",PROCESSES.map(function(o){ return {v:o.v,d:o.v+" — "+o.d}; }))+selK("Position","position",posList)+'</div>'
     +((w.process=="GMAW"||isVertical(w.position))?'<div class="row">'
@@ -4276,7 +4295,7 @@ document.addEventListener("click", function(e){
   else if(a=="newwps") go("wpsedit",{draft:{basis:"Prequalified"}});
   else if(a=="addstarters"){ addStarters(); render({keepScroll:true}); }
   else if(a=="wpsdifffix"){ var df=(wpsDiffs(S.w)[+el.dataset.i]||{}).fix; if(df){ coupled(df.k,df.v); if(df.k=="wfs"&&S.w.ampsAuto) syncAmps(S.w); autosave(); render({keepScroll:true}); } }
-  else if(a=="wpsswitch"){ var nq=wpsById(el.dataset.wpsId); if(nq){ S.w.wpsId=nq.id; S.w.wps=wpsLabel(nq); autosave(); toast("Record now says "+wpsLabel(nq)+"."); render({keepScroll:true}); } }
+  else if(a=="wpsswitch"){ var nq=wpsById(el.dataset.wpsId); if(nq){ S.w.wpsId=nq.id; S.w.wps=wpsLabel(nq); S.wpsOwn=false; autosave(); toast("Record now says "+wpsLabel(nq)+"."); render({keepScroll:true}); } }
   else if(a=="wpsack"){ S.r.wpsAck=diffSig(wpsDiffs(S.w)); autosave(); render({keepScroll:true}); }
   else if(a=="wpsunack"){ S.r.wpsAck=""; autosave(); render({keepScroll:true}); }
   else if(a=="wpsfix"){ var fx=(wpsChecks(S.draft)[+el.dataset.i]||{}).fix; if(fx){ S.draft[fx.key]=fx.val; render({keepScroll:true}); } }
@@ -4424,7 +4443,7 @@ function importBackup(d){
 function openRecord(id){
   var r=records().filter(function(x){return x.id==id})[0]; if(!r) return;
   // Through go()'s options, so the screen being left is saved and framed first.
-  go("inspect",{ w:Object.assign(blankW(),r.w), r:Object.assign(blankR(),r.r), recId:r.id, couponOpen:!r.w.process });
+  go("inspect",{ w:Object.assign(blankW(),r.w), r:Object.assign(blankR(),r.r), recId:r.id, couponOpen:!r.w.process, wpsOwn:false });
 }
 function startIntake(pre,preview,wps){
   S.w=blankW(); S.r=blankR(); S.step=0; S.preview=!!preview; S.wps=wps||null;
@@ -4476,10 +4495,10 @@ function lean(o){
 /* The ticket carries the inspector's public key, so the welder's phone
    can seal the finished ticket to it. */
 function createTicket(btn){
-  var d=S.draft, p=wpsById(d.wpsId);
+  var d=S.draft, own=d.wpsId==OWN_WPS, p=own?null:wpsById(d.wpsId);
   var t={ id:token(),
     data:lean({ companyId:d.companyId, company:coName(d.companyId), name:d.name,
-                wpsId:d.wpsId, wps:wpsLabel(p), position:d.position, positions:(d.positions||[]).length>1?d.positions:null, process:d.process }),
+                wpsId:own?"":d.wpsId, wps:own?String(d.wps||"").trim():wpsLabel(p), position:d.position, positions:(d.positions||[]).length>1?d.positions:null, process:d.process }),
     wps: p ? Object.assign(lean(p), { brand:lean(Object.assign({}, wpsBrand(p), { logo:"" })) }) : null,
     org: lean({ shop:CFG.shop, city:CFG.city, inspector:CFG.inspector, phone:CFG.phone, code:CFG.code }) };
   if(btn){ btn.disabled=true; btn.textContent="Making the ticket…"; }
@@ -4600,7 +4619,10 @@ function coupled(k,v){
   var w=S.w; w[k]=v;
   if(k=="weldType"||k=="product") w.position="";
   if(k=="process"){ w.filler=""; w.fillerOther=""; w.gas=(GASES[v]||[])[0]=="None"?"None":""; w.transfer=""; w.fillerDia=""; w.flow=""; }
-  if(k=="wpsId"){ var p=wpsById(v); w.wps=p?wpsLabel(p):""; if(p&&S.screen=="inspect") prefillFromWps(p); }
+  if(k=="wpsId"){
+    if(v==OWN_WPS){ S.wpsOwn=true; w.wpsId=""; }
+    else { S.wpsOwn=false; var p=wpsById(v); w.wps=p?wpsLabel(p):""; if(p&&S.screen=="inspect") prefillFromWps(p); }
+  }
   if(k=="companyId"){ var c=getRow("companies",v); if(c) w.company=c.name; }
   if(k=="amps") w.ampsAuto=false;
   if(k=="amps"&&v==="") { w.ampsAuto=true; syncAmps(w); }

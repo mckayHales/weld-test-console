@@ -414,6 +414,18 @@ flow, base metal. Anything without an exact tile match stays blank for the welde
 pick; the card still shows it. The ticket stores a snapshot of the WPS at creation, so a
 later edit to the library doesn't change what a welder already saw.
 
+A client who brings their own procedure has nothing in the library to point at, so both
+WPS pickers — "WPS they weld to" on the new ticket and "WPS" on the record's coupon card —
+end with a write-in choice (`OWN_WPS`, the sentinel `"__own"`). Picking it opens a text
+box for the number as it reads on their paper. The sentinel is never stored: a write-in
+is `wpsId:""` with the typed name in `w.wps`, which is the free-text field the welder's
+intake has always offered ("WPS number, if you were given one"), and which the WPQR
+prints on its "WPS No." row. So a record with a name and no id *is* a write-in, and the
+pickers reopen on the write-in choice when they see one (`S.wpsOwn` only holds the choice
+while the inspector is on the screen). The ticket carries the name with no `t.wps`
+snapshot, and with nothing on file there is no WPS card, no `prefillFromWps`, and no
+"Outside WPS-xx" diff check — the welder picks every tile themselves.
+
 ### Recognizing a company and a returning welder
 
 A welder types their employer; their phone has no client list (it would be every
