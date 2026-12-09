@@ -434,19 +434,27 @@ the AWS mark itself comes from the die.
 
 #### Where the numbers came from
 
-A tape read off the die was wrong by about a third, so don't go back to one. What these
-are built on instead is a sheet McKay stamped twelve times and photographed, **with a
-3 x 5 in rectangle drawn on it**. Rectifying each photo on that rectangle gives a known
-dots-per-inch, and everything else is measured in those pixels. Two photos that both
-caught the rectangle agree to under 1%, and the sheet's own 8.5 in width checks out to
-2%. Across five clean three-line impressions:
+These come from a sheet McKay stamped twelve times and photographed, **with a 3 x 5 in
+rectangle drawn on it for scale**, checked against his tape. The two agree:
 
 | Measured | What it sets |
 |---|---|
-| **2 5/16 in**, left point of the diamond to the end of the year | the width, `w`, that every other number is a fraction of |
-| **2/3 in** (0.667), the diamond both across and tall | `dsz`, centred half its width in (`dx`); the tallest thing on the die, so it sets `h` too |
-| **5/32 in**, the diamond's right point to the C in CWI | text starts at 0.827 in (`tx`) |
-| **0.133 in** cap height, **3/16 in** line to line | about 13 pt type (`em`) on three baselines (`b`) |
+| **1 3/4 in**, left point of the diamond to the end of the year | the width, `w`, that every other number is a fraction of |
+| **1/2 in**, the diamond both across and tall | `dsz`, centred half its width in (`dx`); the tallest thing on the die, so it sets `h` too |
+| **1/8 in**, the diamond's right point to the C in CWI | text starts at 0.624 in (`tx`) |
+| **3/8 in**, top of the name to the EXP baseline | about 10 pt type (`em`) on three baselines (`b`), 9/64 in apart |
+
+The photographs are worth keeping around for the *proportions* — they resolve the
+diamond, the gap and the type far finer than a tape does, and `SG` is nothing but
+proportions. The **width** is the one number to take off a real die, because it is the
+only one that sets absolute size.
+
+> A warning, from getting this wrong once. An earlier pass had the stamp at 2 5/16 in and
+> the tape disbelieved: the photos are 1500 px wide and the measuring script scaled the
+> rectangle's corners as though they had been 2000, magnifying every length by exactly
+> 4/3. Before trusting a new number here, run the check that needs no rectifying: in raw
+> pixels a stamp is 0.345 of the drawn rectangle's width, and 0.345 x 5 in is 1.73 in.
+> A ratio measured inside one photo cannot pick up a scale bug; a rectified length can.
 
 The type is Helvetica at **nine tenths width** (`SG.cond`) with no letter-spacing. Set
 that way all three lines land within 1% of the real ones and the longest finishes flush

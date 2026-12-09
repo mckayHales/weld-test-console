@@ -2676,12 +2676,21 @@ function wpsSections(p){
    dots-per-inch, and the die then measures, over five clean three-line
    impressions:
 
-     2 5/16 in   left point of the diamond to the end of the year
-       2/3 in    the diamond, both across and tall  (0.667, +/- .01)
-       5/32 in   the diamond's right point to the C in CWI
-      17/32 in   top of the name to the baseline of the EXP line
-     0.133 in    cap height, so about 13 pt type on 3/16 in leading,
+     1 3/4 in    left point of the diamond to the end of the year
+       1/2 in    the diamond, both across and tall
+       1/8 in    the diamond's right point to the C in CWI
+       3/8 in    top of the name to the baseline of the EXP line
+     0.100 in    cap height, so about 10 pt type on 9/64 in leading,
                  set in a face about nine tenths Helvetica's width
+
+   Those are McKay's tape readings, and the photographs agree with all
+   four. An earlier pass put the stamp at 2 5/16 in, which was a bug in
+   the measuring rather than a finding: the photos are 1500 px wide and
+   the script scaled the rectangle's corners as though they had been
+   2000, magnifying everything by exactly 4/3. The check that catches
+   that is cheap, and worth running before trusting any new number here,
+   because it needs no rectifying at all: in raw pixels a stamp measures
+   0.345 of the drawn rectangle's width, and 0.345 x 5 in is 1.73 in.
 
    Every number in SG is a fraction of the width, so changing the width
    in Settings keeps the stamp in proportion. The width is the one thing
@@ -2720,7 +2729,7 @@ function stampAll(){ return (CFG.stamps||[]).filter(function(x){ return x&&x.id;
 function stampById(id){ return stampAll().filter(function(x){ return x.id==id; })[0]; }
 function newStamp(){
   var m=/(\d{6,})/.exec(CFG.cert||"");
-  return { id:token(), name:CFG.inspector||"", cwi:m?m[1]:"", lvl:"QC1", exp:"", w:2.32 };
+  return { id:token(), name:CFG.inspector||"", cwi:m?m[1]:"", lvl:"QC1", exp:"", w:1.75 };
 }
 /* The three lines on the die: who, their number, and what lapses when. */
 function stampLines(st){
@@ -2758,7 +2767,7 @@ function stampRnd(seed){
    canvas and the size of its bounding box in inches, which is what both
    the PDF and the on-screen overlay are placed by. */
 function stampArt(st,dpi,rot){
-  var W=Math.max(.5,Math.min(4,+st.w||2.32)), H=W*SG.h, rad=(rot||0)*Math.PI/180;
+  var W=Math.max(.5,Math.min(4,+st.w||1.75)), H=W*SG.h, rad=(rot||0)*Math.PI/180;
   var bw=Math.abs(W*Math.cos(rad))+Math.abs(H*Math.sin(rad)),
       bh=Math.abs(W*Math.sin(rad))+Math.abs(H*Math.cos(rad));
   var c=document.createElement("canvas");
@@ -2902,7 +2911,7 @@ function stampAdd(sid){
   var at=v.stampAt||{}, ps=v.doc.internal.pageSize;
   var pw=(ps.getWidth&&ps.getWidth())||612, ph=(ps.getHeight&&ps.getHeight())||792;
   v.live={ sid:st.id, page:Math.min(at.page||v.pages||1, v.pages||1),
-           x:at.x||pw-124, y:at.y||ph-118, rot:at.rot!=null?at.rot:-3.5, w:+st.w||2.32 };
+           x:at.x||pw-124, y:at.y||ph-118, rot:at.rot!=null?at.rot:-3.5, w:+st.w||1.75 };
   render({keepScroll:true});
 }
 function stampCommit(){
@@ -2934,16 +2943,16 @@ function stampBar(v){
 function stampSettings(c){
   var list=c.stamps||[];
   var h='<div class="card"><h3>Inspector stamp</h3>'
-    +'<p style="margin:0 0 14px;font-size:.88rem;color:var(--muted)">Drawn to the size of the real die \u2014 2 5/16 in across to start, with a 2/3 in diamond, measured off a sheet of real impressions. The AWS mark is traced from those impressions. On any document preview, tap <b>+ Stamp</b>, drag it where it goes and turn it a little, and it prints as part of the PDF. A stamp is the inspector\'s own credential: put a second one on file only for an inspector who has told you to.</p>';
+    +'<p style="margin:0 0 14px;font-size:.88rem;color:var(--muted)">Drawn to the size of the real die \u2014 1 3/4 in across to start, with a 1/2 in diamond. The AWS mark is traced from a sheet of real impressions. On any document preview, tap <b>+ Stamp</b>, drag it where it goes and turn it a little, and it prints as part of the PDF. A stamp is the inspector\'s own credential: put a second one on file only for an inspector who has told you to.</p>';
   if(!list.length) h+='<p style="margin:0 0 12px;font-size:.88rem;color:var(--muted)">Nothing on file yet.</p>';
   list.forEach(function(st,i){
     h+='<div style="border-top:1px solid var(--line);padding-top:14px;margin-top:4px">'
-      +'<div class="stamppv"><img src="'+stampUrl(st,200,0)+'" alt="" style="width:'+Math.round((+st.w||2.32)*96)+'px;max-width:100%"></div>'
+      +'<div class="stamppv"><img src="'+stampUrl(st,200,0)+'" alt="" style="width:'+Math.round((+st.w||1.75)*96)+'px;max-width:100%"></div>'
       +'<div class="row"><div class="field"><label>Name</label><input type="text" data-li="stamps:'+i+':name" value="'+esc(st.name||"")+'" placeholder="McKay E. Hales"></div>'
       +'<div class="field"><label>CWI number</label><input type="text" inputmode="numeric" data-li="stamps:'+i+':cwi" value="'+esc(st.cwi||"")+'" placeholder="26093471"></div></div>'
       +'<div class="row"><div class="field"><label>Endorsement</label><input type="text" data-li="stamps:'+i+':lvl" value="'+esc(st.lvl||"QC1")+'" placeholder="QC1"></div>'
       +'<div class="field"><label>Expires</label><input type="date" data-li="stamps:'+i+':exp" value="'+esc(st.exp||"")+'"></div></div>'
-      +'<div class="row"><div class="field"><label>Across, in inches</label><input type="number" step="0.05" min="0.5" max="4" inputmode="decimal" data-li="stamps:'+i+':w" value="'+esc(st.w||2.32)+'"></div>'
+      +'<div class="row"><div class="field"><label>Across, in inches</label><input type="number" step="0.05" min="0.5" max="4" inputmode="decimal" data-li="stamps:'+i+':w" value="'+esc(st.w||1.75)+'"></div>'
       +'<div class="field"><label>&nbsp;</label><button class="mini" data-act="stampdel" data-i="'+i+'">Remove this stamp</button></div></div></div>';
   });
   h+='<button class="mini" data-act="stampnew">+ Add a stamp</button></div>';
