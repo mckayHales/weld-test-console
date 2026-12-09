@@ -428,30 +428,48 @@ snapshot, and with nothing on file there is no WPS card, no `prefillFromWps`, an
 
 ### The inspector's stamp
 
-The CWI stamp is **drawn, not scanned** (`stampArt`), so the same art serves whoever is
-using the app and stays sharp at any size. Every number in `SG` came off McKay's die with
-a tape:
+The CWI stamp is **drawn, not scanned** (`stampArt`), so one piece of art serves any
+inspector, stays sharp at any size, and carries each person's own name and expiry. Only
+the AWS mark itself comes from the die.
+
+#### Where the numbers came from
+
+A tape read off the die was wrong by about a third, so don't go back to one. What these
+are built on instead is a sheet McKay stamped twelve times and photographed, **with a
+3 x 5 in rectangle drawn on it**. Rectifying each photo on that rectangle gives a known
+dots-per-inch, and everything else is measured in those pixels. Two photos that both
+caught the rectangle agree to under 1%, and the sheet's own 8.5 in width checks out to
+2%. Across five clean three-line impressions:
 
 | Measured | What it sets |
 |---|---|
-| 1 3/4 in, left point of the diamond to the end of the year | the width, `w`, that everything else is a fraction of |
-| 1/2 in, the diamond both across and tall | `dsz`, centred 1/4 in in (`dx`); it is the tallest thing on the die, so it sets the height too |
-| 1/8 in, the diamond's right point to the C in CWI | text starts at 5/8 in (`tx`) |
-| 3/8 in, top of the name to the bottom of the EXP line | three lines at about **9 pt** (`em`, `b`) |
+| **2 5/16 in**, left point of the diamond to the end of the year | the width, `w`, that every other number is a fraction of |
+| **2/3 in** (0.667), the diamond both across and tall | `dsz`, centred half its width in (`dx`); the tallest thing on the die, so it sets `h` too |
+| **5/32 in**, the diamond's right point to the C in CWI | text starts at 0.827 in (`tx`) |
+| **0.133 in** cap height, **3/16 in** line to line | about 13 pt type (`em`) on three baselines (`b`) |
 
-Those are consistent with each other: 3/8 in over three lines lands on 8.95 pt, a real
-die size, and leaves a 1 1/8 in run from the C to the end of the year. Whichever line is
-widest is spread across that whole run and the other two take the same tracking, the way
-one die cuts them — `stampText` draws a character at a time, because canvas
-`letterSpacing` is too new to lean on.
+The type is Helvetica at **nine tenths width** (`SG.cond`) with no letter-spacing. Set
+that way all three lines land within 1% of the real ones and the longest finishes flush
+with the end of the stamp, so nothing is fitted by eye. `stampText` draws a character at
+a time (canvas `letterSpacing` is too new to lean on) and squeezes further only if a name
+runs past the end.
 
-The mark fills about three quarters of the diamond (`AWS_LET.fill`), and the A and S are
-shorter than the W because of where they sit: out near the points there is only about
-1/10 in of headroom, while the middle has the full half inch. `AWS_LET` is the knob if
-the letterforms need nudging — they are bold italic Helvetica standing in for the real
-AWS mark, which is the one part of the stamp that is an approximation rather than a
-measurement. Tracing the diamond from a 600 dpi scan and embedding it as a path is the
-fix when artwork turns up.
+#### The mark
+
+`AWS_D` is a traced outline, not a font. 55 impressions across twelve photos were
+registered on the diamond's four points and averaged, which cancels the speckle and the
+JPEG noise and leaves a clean half-coverage image; marching squares at 0.55 of full ink,
+smoothed and simplified, gives the path. Coordinates are in diamond widths about the
+diamond's own centre, so the whole mark scales off `SG.dsz` alone, and it fills even-odd
+because the diamond and the A each have a counter. That is also where the W being bigger
+than the A and the S comes from — it is traced, not chosen.
+
+The registered mark (`AWS_REG`) is drawn, not traced: on the die it is a 3/32 in dot and
+the R inside it did not survive on any impression, so a clean ring reads better than a
+faithful blur.
+
+If the trace ever needs redoing, the method is in the comment above `STAMP_RED` in
+`index.html`; the one thing to reproduce is the drawn rectangle for scale.
 
 A seeded speckle (`stampRnd`) breaks the ink up so it doesn't read as clip art; the seed
 is the stamp's id, so it comes out the same on every draw.
@@ -462,7 +480,9 @@ has said to.
 
 A stamp is **laid on a finished document, never built into it**. `drawStampsOn(doc,list)`
 adds each one as a PNG through `addImage` with `"FAST"` compression — without that jsPDF
-stores the bitmap raw and a stamped page runs to a megabyte instead of about 100 KB. Each
+stores the bitmap raw and a stamped page runs to a megabyte. At 400 dpi a stamp costs
+about 110 KB, so a one-page WPQR goes from 31 KB to 139 KB; most of that is the speckle,
+which is noise and does not compress. Each
 entry is `{sid, page, x, y, rot, w}` with x and y the middle of the stamp in points, so
 turning it doesn't move it.
 

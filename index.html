@@ -2666,23 +2666,31 @@ function wpsSections(p){
 /* =========================================================
    The CWI stamp
 
-   An inspector's stamp is drawn here rather than scanned, so the same
-   art serves whoever is using the app and stays sharp at whatever size
-   their die is. Proportions were measured off photos of McKay's stamp
-   laid against a tape: 1 5/8 in across, the AWS diamond a shade over
-   3/8 in, three lines of about 8 1/2 pt. Every number in SG is a
-   fraction of the width, so changing the width in Settings keeps the
-   stamp in proportion.
+   The stamp is drawn rather than scanned, so one piece of art serves
+   any inspector, stays sharp at any size, and carries each person's own
+   name and expiry. Only the AWS mark is taken from the die itself.
 
-   Measured off McKay's die with a tape, which is where every number in
-   SG comes from:
-     1 3/4 in   left point of the diamond to the end of the year
-     1/2 in     the diamond, both across and tall
-     1/8 in     the diamond's right point to the C in CWI
-     3/8 in     top of the name to the bottom of the EXP line
-   Three lines inside 3/8 in puts the text at about 9 pt, and the run
-   from the C to the end of the year at 1 1/8 in, which is what the
-   tracking below is fitted to.
+   Both the mark and the measurements come off a sheet McKay stamped
+   twelve times and photographed, with a 3 x 5 in rectangle drawn on it
+   for scale. Rectifying each photo on that rectangle gives a known
+   dots-per-inch, and the die then measures, over five clean three-line
+   impressions:
+
+     2 5/16 in   left point of the diamond to the end of the year
+       2/3 in    the diamond, both across and tall  (0.667, +/- .01)
+       5/32 in   the diamond's right point to the C in CWI
+      17/32 in   top of the name to the baseline of the EXP line
+     0.133 in    cap height, so about 13 pt type on 3/16 in leading,
+                 set in a face about nine tenths Helvetica's width
+
+   Every number in SG is a fraction of the width, so changing the width
+   in Settings keeps the stamp in proportion. The width is the one thing
+   worth checking against a real die: print one and lay a tape across it.
+
+   The mark in AWS_D was traced from 55 impressions registered on the
+   diamond's four points and averaged, which cancels the speckle and
+   leaves a clean half-coverage outline. Marching squares at 0.55 of
+   full ink, smoothed, then simplified.
 
    A stamp is the inspector's own credential. Only the person it names
    should be putting one on file.
@@ -2697,15 +2705,22 @@ function buildFor(v){
   var had=STAMPED; STAMPED=!!(v.stamps&&v.stamps.length);
   try{ return v.rebuild ? v.rebuild() : v.doc; } finally { STAMPED=had; }
 }
-var SG={ h:.28571, dx:.14286, dsz:.28571, lw:.019, tx:.35714, b:[.08664,.16832,.25], em:.07103 };
-/* The three letters in the diamond: size relative to each other, and
-   how tight they sit. The W is the tall one. */
-var AWS_LET={ size:.088, kern:-.015, fill:.74, g:[["A",.84],["W",1.08],["S",.84]] };
+var SG={ h:.2901, dx:.1437, dsz:.2875, tx:.3565, b:[.0968,.1787,.2606], em:.0800, cond:.90 };
+/* The AWS mark as traced off the die. Coordinates are in diamond
+   widths about the diamond's own centre, so the whole thing scales
+   off SG.dsz alone. Even-odd fill: the diamond and the A each have a
+   counter to leave open. */
+var AWS_D="M0.4993 0.0074 L0.5000 0.0002 L0.4985 -0.0067 L0.4878 -0.0210 L0.3942 -0.1109 L0.3005 -0.2056 L0.2657 -0.2442 L0.2183 -0.2936 L0.1956 -0.3158 L0.1385 -0.3756 L0.0765 -0.4370 L0.0317 -0.4872 L0.0202 -0.4974 L0.0087 -0.5008 L-0.0018 -0.4986 L-0.0174 -0.4875 L-0.0688 -0.4355 L-0.1096 -0.3979 L-0.1632 -0.3449 L-0.1900 -0.3165 L-0.2875 -0.2204 L-0.3232 -0.1879 L-0.4039 -0.1101 L-0.4306 -0.0817 L-0.4841 -0.0318 L-0.4966 -0.0177 L-0.4991 -0.0118 L-0.5000 -0.0049 L-0.4981 0.0041 L-0.4913 0.0139 L-0.4663 0.0374 L-0.3828 0.1256 L-0.3203 0.1867 L-0.2134 0.2983 L-0.0995 0.4196 L-0.0782 0.4400 L-0.0334 0.4886 L-0.0189 0.4991 L-0.0093 0.5008 L0.0013 0.4986 L0.0148 0.4888 L0.0654 0.4359 L0.1374 0.3645 L0.1589 0.3459 L0.2408 0.2660 L0.3174 0.1875 L0.3983 0.1117 L0.4297 0.0781 L0.4886 0.0218 L0.4970 0.0118 L0.4993 0.0074Z M0.0017 -0.3832 L0.0072 -0.3838 L0.0139 -0.3826 L0.0268 -0.3739 L0.0726 -0.3281 L0.1178 -0.2799 L0.2493 -0.1549 L0.3163 -0.0864 L0.3317 -0.0683 L0.3679 -0.0313 L0.3825 -0.0107 L0.3845 -0.0045 L0.3849 0.0016 L0.3826 0.0108 L0.3765 0.0199 L0.3446 0.0513 L0.3037 0.0954 L0.2820 0.1170 L0.1519 0.2388 L0.1035 0.2855 L0.0336 0.3557 L0.0170 0.3708 L0.0065 0.3787 L-0.0024 0.3831 L-0.0094 0.3841 L-0.0150 0.3834 L-0.0221 0.3805 L-0.0366 0.3684 L-0.0971 0.3054 L-0.2006 0.2020 L-0.3704 0.0233 L-0.3815 0.0076 L-0.3842 0.0004 L-0.3849 -0.0065 L-0.3842 -0.0121 L-0.3820 -0.0181 L-0.3708 -0.0319 L-0.2448 -0.1546 L-0.1914 -0.2095 L-0.1495 -0.2477 L-0.0807 -0.3122 L-0.0514 -0.3415 L-0.0192 -0.3708 L-0.0076 -0.3794 L0.0017 -0.3832Z M0.1156 -0.1259 L0.1159 -0.1514 L0.1147 -0.1567 L0.1112 -0.1615 L0.1046 -0.1647 L0.0950 -0.1648 L0.0880 -0.1619 L0.0832 -0.1567 L0.0800 -0.1483 L0.0772 -0.1344 L0.0747 -0.1019 L0.0698 -0.0619 L0.0664 -0.0435 L0.0626 -0.0289 L0.0586 -0.0194 L0.0539 -0.0145 L0.0499 -0.0142 L0.0446 -0.0181 L0.0402 -0.0254 L0.0315 -0.0551 L0.0271 -0.0839 L0.0214 -0.1366 L0.0175 -0.1529 L0.0128 -0.1598 L0.0062 -0.1633 L-0.0041 -0.1642 L-0.0114 -0.1612 L-0.0166 -0.1548 L-0.0191 -0.1457 L-0.0332 -0.0346 L-0.0419 -0.0083 L-0.0455 -0.0036 L-0.0507 -0.0020 L-0.0548 -0.0038 L-0.0592 -0.0094 L-0.0653 -0.0232 L-0.0679 -0.0324 L-0.0691 -0.0564 L-0.0762 -0.1342 L-0.0791 -0.1513 L-0.0843 -0.1594 L-0.0941 -0.1646 L-0.1050 -0.1646 L-0.1115 -0.1597 L-0.1135 -0.1547 L-0.1141 -0.1484 L-0.1117 -0.1220 L-0.1018 -0.0652 L-0.0962 -0.0425 L-0.0923 -0.0129 L-0.0868 0.0401 L-0.0838 0.0918 L-0.0797 0.1262 L-0.0760 0.1408 L-0.0727 0.1459 L-0.0683 0.1498 L-0.0587 0.1532 L-0.0497 0.1523 L-0.0413 0.1474 L-0.0357 0.1397 L-0.0316 0.1188 L-0.0276 0.0727 L-0.0187 0.0198 L-0.0088 -0.0002 L-0.0043 -0.0040 L0.0006 -0.0050 L0.0051 -0.0035 L0.0080 0.0001 L0.0142 0.0207 L0.0195 0.0569 L0.0249 0.1233 L0.0285 0.1415 L0.0347 0.1503 L0.0388 0.1527 L0.0443 0.1539 L0.0570 0.1523 L0.0622 0.1492 L0.0662 0.1448 L0.0704 0.1357 L0.0733 0.1236 L0.0813 0.0649 L0.0839 0.0357 L0.0975 -0.0358 L0.1040 -0.0541 L0.1147 -0.0752 L0.1175 -0.0840 L0.1176 -0.0912 L0.1150 -0.1101 L0.1156 -0.1259Z M-0.1796 0.0625 L-0.1701 0.0615 L-0.1654 0.0635 L-0.1620 0.0667 L-0.1577 0.0742 L-0.1516 0.0946 L-0.1474 0.1004 L-0.1424 0.1039 L-0.1330 0.1056 L-0.1235 0.1036 L-0.1173 0.0981 L-0.1147 0.0900 L-0.1177 0.0708 L-0.1315 0.0128 L-0.1372 -0.0497 L-0.1464 -0.1073 L-0.1498 -0.1140 L-0.1554 -0.1184 L-0.1640 -0.1213 L-0.1745 -0.1227 L-0.1836 -0.1217 L-0.1903 -0.1183 L-0.1956 -0.1119 L-0.1989 -0.1035 L-0.2053 -0.0748 L-0.2226 0.0261 L-0.2274 0.0480 L-0.2330 0.0871 L-0.2316 0.0978 L-0.2275 0.1038 L-0.2196 0.1062 L-0.2083 0.1039 L-0.1999 0.0973 L-0.1874 0.0697 L-0.1837 0.0651 L-0.1796 0.0625Z M0.2338 -0.0824 L0.2334 -0.0902 L0.2314 -0.0966 L0.2266 -0.1050 L0.2212 -0.1113 L0.2073 -0.1207 L0.1973 -0.1241 L0.1874 -0.1257 L0.1794 -0.1255 L0.1727 -0.1239 L0.1525 -0.1125 L0.1428 -0.1038 L0.1312 -0.0871 L0.1303 -0.0818 L0.1315 -0.0733 L0.1461 -0.0279 L0.1521 -0.0173 L0.1649 0.0000 L0.1911 0.0323 L0.1969 0.0448 L0.1974 0.0515 L0.1958 0.0591 L0.1915 0.0650 L0.1869 0.0670 L0.1812 0.0672 L0.1761 0.0656 L0.1605 0.0527 L0.1514 0.0487 L0.1461 0.0483 L0.1397 0.0498 L0.1334 0.0536 L0.1306 0.0576 L0.1292 0.0637 L0.1297 0.0702 L0.1383 0.0916 L0.1503 0.1047 L0.1647 0.1120 L0.1767 0.1149 L0.1883 0.1150 L0.1987 0.1122 L0.2096 0.1065 L0.2218 0.0952 L0.2295 0.0847 L0.2338 0.0740 L0.2359 0.0613 L0.2337 0.0378 L0.2275 0.0191 L0.2180 0.0037 L0.1767 -0.0486 L0.1723 -0.0606 L0.1732 -0.0719 L0.1788 -0.0795 L0.1873 -0.0820 L0.1949 -0.0800 L0.2105 -0.0707 L0.2200 -0.0701 L0.2291 -0.0743 L0.2321 -0.0779 L0.2338 -0.0824Z";
+var AWS_PATH=null;
+/* The registered mark, off the same sheet. On the die it is a 3/32 in
+   dot, too small for the R inside it to have come through on any
+   impression, so this one is drawn rather than traced. */
+var AWS_REG={ x:0.4927, y:-0.1684, r:0.0726 };
 function stampAll(){ return (CFG.stamps||[]).filter(function(x){ return x&&x.id; }); }
 function stampById(id){ return stampAll().filter(function(x){ return x.id==id; })[0]; }
 function newStamp(){
   var m=/(\d{6,})/.exec(CFG.cert||"");
-  return { id:token(), name:CFG.inspector||"", cwi:m?m[1]:"", lvl:"QC1", exp:"", w:1.75 };
+  return { id:token(), name:CFG.inspector||"", cwi:m?m[1]:"", lvl:"QC1", exp:"", w:2.32 };
 }
 /* The three lines on the die: who, their number, and what lapses when. */
 function stampLines(st){
@@ -2721,11 +2736,16 @@ function stampLines(st){
    tracking comes out the same on any browser; canvas letterSpacing is
    too new to lean on. Squeezed to fit if a long name would run past
    the end of the die. */
-function stampText(g,t,x,y,track,max){
+function stampText(g,t,x,y,track,max,cond){
   var ch=String(t).split(""), w=0, i;
   for(i=0;i<ch.length;i++) w+=g.measureText(ch[i]).width;
   w+=track*Math.max(0,ch.length-1);
-  var sx=(max&&w>max)?max/w:1, cx=0;
+  /* cond carries the die's own face, which runs narrower than Helvetica.
+     A name long enough to reach past the end of the stamp is squeezed
+     further, the way a stamp maker would have had to set it. */
+  var sx=cond||1;
+  if(max && w*sx>max) sx=max/w;
+  var cx=0;
   g.save(); g.translate(x,y); g.scale(sx,1);
   for(i=0;i<ch.length;i++){ g.fillText(ch[i],cx,0); g.strokeText(ch[i],cx,0); cx+=g.measureText(ch[i]).width+track; }
   g.restore();
@@ -2738,7 +2758,7 @@ function stampRnd(seed){
    canvas and the size of its bounding box in inches, which is what both
    the PDF and the on-screen overlay are placed by. */
 function stampArt(st,dpi,rot){
-  var W=Math.max(.5,Math.min(4,+st.w||1.75)), H=W*SG.h, rad=(rot||0)*Math.PI/180;
+  var W=Math.max(.5,Math.min(4,+st.w||2.32)), H=W*SG.h, rad=(rot||0)*Math.PI/180;
   var bw=Math.abs(W*Math.cos(rad))+Math.abs(H*Math.sin(rad)),
       bh=Math.abs(W*Math.sin(rad))+Math.abs(H*Math.cos(rad));
   var c=document.createElement("canvas");
@@ -2746,47 +2766,36 @@ function stampArt(st,dpi,rot){
   var g=c.getContext("2d"), P=function(f){ return f*W*dpi; };
   g.translate(c.width/2,c.height/2); g.rotate(rad); g.translate(-W*dpi/2,-H*dpi/2);
   g.strokeStyle=STAMP_RED; g.fillStyle=STAMP_RED; g.lineJoin="miter"; g.miterLimit=6;
-  // The AWS diamond, and the registered mark off its upper right.
-  var cx=P(SG.dx), cy=H*dpi/2, r=P(SG.dsz)/2;
-  g.lineWidth=P(SG.lw);
-  g.beginPath(); g.moveTo(cx,cy-r); g.lineTo(cx+r,cy); g.lineTo(cx,cy+r); g.lineTo(cx-r,cy); g.closePath(); g.stroke();
-  /* The AWS mark sets the W larger than the A and the S, which are the
-     same size as each other, and kerns the three almost tight. No
-     weight of Helvetica does that on its own, so the letters are drawn
-     one at a time. AWS_LET is the knob if the shapes need nudging. */
-  var base=P(AWS_LET.size), wds=[], tot=0;
-  AWS_LET.g.forEach(function(L){
-    g.font="italic bold "+(base*L[1])+"px Helvetica, Arial, sans-serif";
-    var w=g.measureText(L[0]).width; wds.push(w); tot+=w;
-  });
-  tot+=AWS_LET.kern*base*(AWS_LET.g.length-1);
-  /* The mark runs about three quarters of the way across the diamond on
-     the real die, which is also why the A and the S are the short ones:
-     out near the points there is no room for a tall letter. */
-  var inner=P(SG.dsz)*AWS_LET.fill;
-  g.save(); g.translate(cx,cy); g.scale(Math.min(1.5,inner/(tot||1)),1);
-  g.textAlign="left"; g.textBaseline="middle";
-  var lx=-tot/2;
-  AWS_LET.g.forEach(function(L,i){
-    g.font="italic bold "+(base*L[1])+"px Helvetica, Arial, sans-serif";
-    g.fillText(L[0],lx,base*.05); lx+=wds[i]+AWS_LET.kern*base;
-  });
-  g.restore();
-  // The registered mark sits right against the diamond's point.
-  g.font=P(.040)+"px Helvetica, Arial, sans-serif"; g.textAlign="left"; g.textBaseline="middle";
-  g.fillText("\u00AE", cx+r+P(.005), cy-r*.46);
+  // The AWS mark: one Path2D, built once, sized by the transform.
+  var cx=P(SG.dx), cy=H*dpi/2, r=P(SG.dsz)/2, sz=P(SG.dsz);
+  if(AWS_PATH===null) AWS_PATH=(window.Path2D?new Path2D(AWS_D):false);
+  if(AWS_PATH){
+    g.save(); g.translate(cx,cy); g.scale(sz,sz); g.fill(AWS_PATH,"evenodd"); g.restore();
+  }else{
+    // No Path2D: a plain diamond is closer than nothing.
+    g.lineWidth=sz*.115;
+    g.beginPath(); g.moveTo(cx,cy-r); g.lineTo(cx+r,cy); g.lineTo(cx,cy+r); g.lineTo(cx-r,cy);
+    g.closePath(); g.stroke();
+  }
+  // The registered mark, up off the diamond's right point.
+  var gx=cx+AWS_REG.x*sz, gy=cy+AWS_REG.y*sz, gr=AWS_REG.r*sz;
+  g.lineWidth=Math.max(.5,gr*.30);
+  g.beginPath(); g.arc(gx,gy,Math.max(.5,gr-g.lineWidth/2),0,6.2832); g.stroke();
+  g.font="bold "+(gr*1.3)+"px Helvetica, Arial, sans-serif";
+  g.textAlign="center"; g.textBaseline="middle";
+  g.fillText("R",gx,gy+gr*.07);
+  g.textAlign="left";
   // Name, number, endorsement.
   g.textBaseline="alphabetic";
   g.font=P(SG.em)+"px Helvetica, Arial, sans-serif";
-  g.lineWidth=P(.0022); g.lineJoin="round";
-  /* The die's longest line runs the full 1 1/8 in to the end of the
-     stamp. Spread whichever line is widest across that run and give the
-     other two the same tracking, the way one die would cut them. */
-  var lines=stampLines(st), avail=P(1-SG.tx), wide=null, track=0;
-  lines.forEach(function(t){ var w=g.measureText(t).width; if(t&&(!wide||w>wide.w)) wide={t:t,w:w}; });
-  if(wide&&wide.t.length>1) track=(avail-wide.w)/(wide.t.length-1);
-  track=Math.max(-P(.004),Math.min(P(.014),track));
-  lines.forEach(function(t,i){ if(t) stampText(g,t,P(SG.tx),P(SG.b[i]),track,avail); });
+  g.lineWidth=P(.0008); g.lineJoin="round";
+  /* The die's face is about nine tenths the width of Helvetica at the
+     same cap height, and carries no letter-spacing of its own. Set that
+     way, all three lines land within one percent of what the real ones
+     measure and the longest finishes flush with the end of the stamp,
+     so there is nothing left to fit by eye. */
+  var lines=stampLines(st), avail=P(1-SG.tx);
+  lines.forEach(function(t,i){ if(t) stampText(g,t,P(SG.tx),P(SG.b[i]),0,avail,SG.cond); });
   g.lineJoin="miter";
   // The ink.
   var rnd=stampRnd(st.id||st.cwi||st.name);
@@ -2893,7 +2902,7 @@ function stampAdd(sid){
   var at=v.stampAt||{}, ps=v.doc.internal.pageSize;
   var pw=(ps.getWidth&&ps.getWidth())||612, ph=(ps.getHeight&&ps.getHeight())||792;
   v.live={ sid:st.id, page:Math.min(at.page||v.pages||1, v.pages||1),
-           x:at.x||pw-124, y:at.y||ph-118, rot:at.rot!=null?at.rot:-3.5, w:+st.w||1.75 };
+           x:at.x||pw-124, y:at.y||ph-118, rot:at.rot!=null?at.rot:-3.5, w:+st.w||2.32 };
   render({keepScroll:true});
 }
 function stampCommit(){
@@ -2925,16 +2934,16 @@ function stampBar(v){
 function stampSettings(c){
   var list=c.stamps||[];
   var h='<div class="card"><h3>Inspector stamp</h3>'
-    +'<p style="margin:0 0 14px;font-size:.88rem;color:var(--muted)">Drawn to the size of the real die \u2014 1 3/4 in across to start, with a 1/2 in diamond, which is what a tape reads on the stamp itself. On any document preview, tap <b>+ Stamp</b>, drag it where it goes and turn it a little, and it prints as part of the PDF. A stamp is the inspector\'s own credential: put a second one on file only for an inspector who has told you to.</p>';
+    +'<p style="margin:0 0 14px;font-size:.88rem;color:var(--muted)">Drawn to the size of the real die \u2014 2 5/16 in across to start, with a 2/3 in diamond, measured off a sheet of real impressions. The AWS mark is traced from those impressions. On any document preview, tap <b>+ Stamp</b>, drag it where it goes and turn it a little, and it prints as part of the PDF. A stamp is the inspector\'s own credential: put a second one on file only for an inspector who has told you to.</p>';
   if(!list.length) h+='<p style="margin:0 0 12px;font-size:.88rem;color:var(--muted)">Nothing on file yet.</p>';
   list.forEach(function(st,i){
     h+='<div style="border-top:1px solid var(--line);padding-top:14px;margin-top:4px">'
-      +'<div class="stamppv"><img src="'+stampUrl(st,200,0)+'" alt="" style="width:'+Math.round((+st.w||1.75)*96)+'px;max-width:100%"></div>'
+      +'<div class="stamppv"><img src="'+stampUrl(st,200,0)+'" alt="" style="width:'+Math.round((+st.w||2.32)*96)+'px;max-width:100%"></div>'
       +'<div class="row"><div class="field"><label>Name</label><input type="text" data-li="stamps:'+i+':name" value="'+esc(st.name||"")+'" placeholder="McKay E. Hales"></div>'
       +'<div class="field"><label>CWI number</label><input type="text" inputmode="numeric" data-li="stamps:'+i+':cwi" value="'+esc(st.cwi||"")+'" placeholder="26093471"></div></div>'
       +'<div class="row"><div class="field"><label>Endorsement</label><input type="text" data-li="stamps:'+i+':lvl" value="'+esc(st.lvl||"QC1")+'" placeholder="QC1"></div>'
       +'<div class="field"><label>Expires</label><input type="date" data-li="stamps:'+i+':exp" value="'+esc(st.exp||"")+'"></div></div>'
-      +'<div class="row"><div class="field"><label>Across, in inches</label><input type="number" step="0.05" min="0.5" max="4" inputmode="decimal" data-li="stamps:'+i+':w" value="'+esc(st.w||1.75)+'"></div>'
+      +'<div class="row"><div class="field"><label>Across, in inches</label><input type="number" step="0.05" min="0.5" max="4" inputmode="decimal" data-li="stamps:'+i+':w" value="'+esc(st.w||2.32)+'"></div>'
       +'<div class="field"><label>&nbsp;</label><button class="mini" data-act="stampdel" data-i="'+i+'">Remove this stamp</button></div></div></div>';
   });
   h+='<button class="mini" data-act="stampnew">+ Add a stamp</button></div>';
