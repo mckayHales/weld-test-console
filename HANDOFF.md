@@ -508,6 +508,30 @@ stamp starts bottom-right. Placements are keyed by `extra.stampKey` ({t,id}) int
 `stamped` map kept apart from the rows themselves, so saving a record never disturbs its
 stamp and the other way round; it rides along in a backup.
 
+### The inspector's signature
+
+`+ Signature` on the preview bar writes the inspector's name in a script face on the
+document's own signature line. It doesn't move: each builder calls `sigLine()` as it draws
+its line (WPS/PQR `signature()`, the WPQR's "Test witnessed and verified by", the PQR's
+"Authorized by", the inspection report's "Signature of Inspector"), which records
+`SIG_LINE`, and `showPdf` keeps it as `v.sigAt`. The button only shows when a document has
+such a line. The name comes from the report (inspection) or `CFG.inspector`; with no name
+in Settings the button asks for one.
+
+A signature is a `{sig:1, page, x, y, w, name}` entry in the same `stamped` list as the
+stamps, so it persists, rebuilds and comes off (`Remove signature`) the same way, and
+`drawStampsOn` hands it to `drawSigOn`. `SIGNED` is to the signature what `STAMPED` is to
+the stamp: the PQR drops its typed name under a signed line.
+
+Settings has a **Signature** card with five scripts (`SIG_FONTS`: Allura, Great Vibes,
+Mrs Saint Delafield, Herr Von Muellerhoff, Dancing Script, all SIL OFL), each previewed in
+the inspector's own name; the choice is `CFG.sigFont`. A signature records the face it
+was signed in (`s.font`), so changing the setting doesn't restyle documents already
+signed. The fonts are embedded as base64 so they never wait on a CDN; `sigArt` draws the
+name to a canvas at 18 pt times the face's `z` (evening out faces that draw small), in ink
+`SIG_INK`, shrinking to fit the line, and it goes in as an image, baseline 4.5 pt above
+the rule.
+
 ### Recognizing a company and a returning welder
 
 A welder types their employer; their phone has no client list (it would be every
